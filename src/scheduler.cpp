@@ -101,6 +101,8 @@ int Cluster::total_gpus() const {
   return total;
 }
 
+// Occupancy is busy GPU-seconds over this schedule's own makespan. Both
+// policies run the same jobs, so a shared horizon would make the ratio 1.
 ScheduleStats summarize(const std::vector<Assignment>& assignments, int gpus) {
   ScheduleStats stats;
   for (const Assignment& assignment : assignments) {
@@ -171,6 +173,9 @@ ScheduleResult simulate(const std::vector<Job>& jobs, const Cluster& cluster, Po
       }
       commit(anchor, std::move(taken));
     }
+    // The first job that does not fit is the anchor. Its shadow start is the
+    // earliest time it fits. A later job may take idle GPUs only if it finishes
+    // by that reservation. FIFO stops at the anchor.
     if (policy == Policy::Easy && anchor < queue.size()) {
       const long long shadow = earliest(sim, queue[anchor].gpus, time);
       for (std::size_t index = anchor + 1; index < queue.size(); ++index) {
